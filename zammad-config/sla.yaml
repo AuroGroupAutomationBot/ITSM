@@ -1,0 +1,98 @@
+# ─────────────────────────────────────────────────────────────
+# SLA & Calendar Configuration — Auro Group ITSM
+#
+# These must be created in Zammad Admin Panel:
+#   Admin → Manage → SLAs
+#   Admin → Manage → Calendars
+#
+# This YAML file serves as a configuration reference.
+# ─────────────────────────────────────────────────────────────
+
+# ── Business Calendar (FR-005, BR-006) ──────────────────────
+
+calendars:
+  - name: "Auro Group Business Calendar"
+    timezone: "Asia/Kolkata"
+    business_hours:
+      monday:
+        active: true
+        start: "09:00"
+        end: "18:00"
+      tuesday:
+        active: true
+        start: "09:00"
+        end: "18:00"
+      wednesday:
+        active: true
+        start: "09:00"
+        end: "18:00"
+      thursday:
+        active: true
+        start: "09:00"
+        end: "18:00"
+      friday:
+        active: true
+        start: "09:00"
+        end: "18:00"
+      saturday:
+        active: false
+      sunday:
+        active: false
+    public_holidays:
+      # Indian national holidays — update annually
+      - date: "2026-01-26"
+        name: "Republic Day"
+      - date: "2026-03-10"
+        name: "Holi"
+      - date: "2026-04-02"
+        name: "Good Friday"
+      - date: "2026-04-14"
+        name: "Dr. Ambedkar Jayanti"
+      - date: "2026-05-01"
+        name: "May Day"
+      - date: "2026-08-15"
+        name: "Independence Day"
+      - date: "2026-10-02"
+        name: "Gandhi Jayanti"
+      - date: "2026-10-20"
+        name: "Dussehra"
+      - date: "2026-11-09"
+        name: "Diwali"
+      - date: "2026-12-25"
+        name: "Christmas"
+
+# ── SLA Definition (FR-005) ─────────────────────────────────
+
+slas:
+  - name: "Standard 24-Hour First Response"
+    description: "All new tickets must receive a first consultant response within 24 business hours"
+    active: true
+    calendar: "Auro Group Business Calendar"
+    condition:
+      ticket.state_id:
+        operator: "is"
+        value: ["new"]
+    first_response_time: 1440  # 24 hours = 1440 minutes (business hours only)
+    update_time: null          # No update SLA
+    solution_time: null        # No solution SLA (varies by priority)
+
+# ── Priority-Based Resolution Targets (FR-007, reference only)
+# These are informational targets; not enforced as SLA in Zammad
+
+priority_targets:
+  - priority: "Critical"
+    color: "red"
+    target_resolution_hours: 4
+    description: "System down, business-stopping"
+  - priority: "High"
+    color: "orange"
+    target_resolution_hours: 8
+    description: "Major feature broken, workaround exists"
+  - priority: "Medium"
+    color: "yellow"
+    target_resolution_hours: 24
+    description: "Minor issue, limited impact"
+  - priority: "Low"
+    color: "green"
+    target_resolution_hours: 72
+    description: "Cosmetic, informational, enhancement"

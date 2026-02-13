@@ -1,0 +1,89 @@
+# ─────────────────────────────────────────────────────────────
+# Zammad Trigger Definitions — Auro Group ITSM
+#
+# These triggers must be created in Zammad Admin Panel:
+#   Admin → Manage → Triggers
+#
+# This YAML file serves as a configuration reference.
+# Use the Zammad Admin UI or REST API to create them.
+# ─────────────────────────────────────────────────────────────
+
+triggers:
+
+  # ── FR-002: Auto-Acknowledgment on New Ticket ─────────────
+  - name: "Auto-Acknowledgment on New Ticket"
+    description: "Sends acknowledgment email to the end user when a new ticket is created"
+    active: true
+    condition:
+      ticket.action: "created"
+      ticket.state_id:
+        operator: "is"
+        value: "new"
+    execution:
+      notification.email:
+        recipient: "ticket_customer"
+        subject: "[#{ticket.number}] Re: #{ticket.title}"
+        body: |
+          Dear #{ticket.customer.firstname},
+
+          Thanks for reaching out to us. Your ticket has been raised.
+
+          Ticket Number: #{ticket.number}
+
+          You can reply to this email for any further communication
+          regarding this issue. The ticket number [#{ticket.number}]
+          has been added to the subject line — please do not remove
+          it so we can track your conversation.
+
+          Regards,
+          Auro Group IT Helpdesk
+
+  # ── FR-004: First-Response Auto-Assignment ────────────────
+  - name: "Auto-Assign on First Agent Response"
+    description: "Assigns the ticket to the first consultant who responds"
+    active: true
+    condition:
+      ticket.owner_id:
+        operator: "is"
+        value: 1  # Unassigned (system user)
+      article.sender_id:
+        operator: "is"
+        value: "Agent"
+      article.type_id:
+        operator: "is"
+        value: ["email", "note", "web"]
+    execution:
+      ticket.owner_id: "current_user.id"
+      ticket.state_id: "open"  # Maps to "In-progress"
+
+  # ── FR-005: Escalation Alert to Super Admin ───────────────
+  - name: "Escalation Alert to Super Admin"
+    description: "Notifies Super Admin when a ticket breaches the 24-hour first response SLA"
+    active: true
+    condition:
+      ticket.escalation_at:
+        operator: "has reached"
+    execution:
+      notification.email:
+        recipient: "vamsiganesh.k@aurogroup.com"
+        subject: "[ESCALATION] Ticket #{ticket.number} - #{ticket.title}"
+        body: |
+          ESCALATION ALERT
+
+          Ticket #{ticket.number} has breached the 24-hour first response SLA.
+
+          Ticket Details:
+            - Number: #{ticket.number}
+            - Title: #{ticket.title}
+            - Created: #{ticket.created_at}
+            - Requester: #{ticket.customer.fullname} (#{ticket.customer.email})
+            - Current Status: #{ticket.state.name}
+            - Priority: #{ticket.priority.name}
+            - Assigned To: #{ticket.owner.fullname || 'Unassigned'}
+
+          Please take immediate action.
+
+          https://helpdesk.aurogroup.com/#ticket/zoom/#{ticket.id}
+
+          Regards,
+          Auro Group ITSM (Automated Alert)

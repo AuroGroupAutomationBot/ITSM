@@ -1,0 +1,7 @@
+# Cloud Function dependencies — Bi-Monthly Report Generator
+functions-framework==3.*
+requests==2.*
+openpyxl==3.*
+weasyprint==62.*
+matplotlib==3.*
+google-cloud-secret-manager==2.*

@@ -1,0 +1,130 @@
+# ─────────────────────────────────────────────────────────────
+# Docker Compose — Zammad ITSM (Auro Group)
+#
+# Uses EXTERNAL managed services for PostgreSQL (Cloud SQL)
+# and Redis (Memorystore). Elasticsearch runs on a separate
+# GCE instance. Only Zammad application containers run here.
+# ─────────────────────────────────────────────────────────────
+
+version: "3.8"
+
+services:
+  # ── Zammad Rails Server (Core Application) ────────────────
+  zammad-railsserver:
+    image: ghcr.io/zammad/zammad:6.4.1
+    command: ["zammad-railsserver"]
+    restart: always
+    depends_on:
+      zammad-init:
+        condition: service_completed_successfully
+    environment:
+      - POSTGRESQL_HOST=${POSTGRESQL_HOST}
+      - POSTGRESQL_PORT=${POSTGRESQL_PORT:-5432}
+      - POSTGRESQL_USER=${POSTGRESQL_USER:-zammad}
+      - POSTGRESQL_PASS=${POSTGRESQL_PASS}
+      - POSTGRESQL_DB=${POSTGRESQL_DB:-zammad_production}
+      - REDIS_URL=${REDIS_URL}
+      - ELASTICSEARCH_HOST=${ELASTICSEARCH_HOST}
+      - RAILS_TRUSTED_PROXIES=${RAILS_TRUSTED_PROXIES:-10.0.1.0/24}
+      - ZAMMAD_RAILSSERVER_HOST=0.0.0.0
+      - ZAMMAD_RAILSSERVER_PORT=3000
+      - ZAMMAD_HTTP_TYPE=https
+      - ZAMMAD_FQDN=${ZAMMAD_FQDN:-helpdesk.aurogroup.com}
+    volumes:
+      - zammad-storage:/opt/zammad/storage
+      - zammad-var:/opt/zammad/var
+      - ./zammad-config/custom_ticket_number.rb:/opt/zammad/config/initializers/custom_ticket_number.rb:ro
+    networks:
+      - zammad-net
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:3000/api/v1/monitoring/health_check"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 120s
+
+  # ── Zammad WebSocket Server (Real-time Updates) ───────────
+  zammad-websocket:
+    image: ghcr.io/zammad/zammad:6.4.1
+    command: ["zammad-websocket"]
+    restart: always
+    depends_on:
+      zammad-init:
+        condition: service_completed_successfully
+    environment:
+      - POSTGRESQL_HOST=${POSTGRESQL_HOST}
+      - POSTGRESQL_PORT=${POSTGRESQL_PORT:-5432}
+      - POSTGRESQL_USER=${POSTGRESQL_USER:-zammad}
+      - POSTGRESQL_PASS=${POSTGRESQL_PASS}
+      - POSTGRESQL_DB=${POSTGRESQL_DB:-zammad_production}
+      - REDIS_URL=${REDIS_URL}
+    volumes:
+      - zammad-var:/opt/zammad/var
+    networks:
+      - zammad-net
+
+  # ── Zammad Scheduler (Background Jobs / Sidekiq) ─────────
+  zammad-scheduler:
+    image: ghcr.io/zammad/zammad:6.4.1
+    command: ["zammad-scheduler"]
+    restart: always
+    depends_on:
+      zammad-init:
+        condition: service_completed_successfully
+    environment:
+      - POSTGRESQL_HOST=${POSTGRESQL_HOST}
+      - POSTGRESQL_PORT=${POSTGRESQL_PORT:-5432}
+      - POSTGRESQL_USER=${POSTGRESQL_USER:-zammad}
+      - POSTGRESQL_PASS=${POSTGRESQL_PASS}
+      - POSTGRESQL_DB=${POSTGRESQL_DB:-zammad_production}
+      - REDIS_URL=${REDIS_URL}
+      - ELASTICSEARCH_HOST=${ELASTICSEARCH_HOST}
+    volumes:
+      - zammad-storage:/opt/zammad/storage
+      - zammad-var:/opt/zammad/var
+    networks:
+      - zammad-net
+
+  # ── Zammad Init (One-time DB Setup) ──────────────────────
+  zammad-init:
+    image: ghcr.io/zammad/zammad:6.4.1
+    command: ["zammad-init"]
+    restart: "no"
+    environment:
+      - POSTGRESQL_HOST=${POSTGRESQL_HOST}
+      - POSTGRESQL_PORT=${POSTGRESQL_PORT:-5432}
+      - POSTGRESQL_USER=${POSTGRESQL_USER:-zammad}
+      - POSTGRESQL_PASS=${POSTGRESQL_PASS}
+      - POSTGRESQL_DB=${POSTGRESQL_DB:-zammad_production}
+      - REDIS_URL=${REDIS_URL}
+      - ELASTICSEARCH_HOST=${ELASTICSEARCH_HOST}
+    volumes:
+      - zammad-storage:/opt/zammad/storage
+      - zammad-var:/opt/zammad/var
+    networks:
+      - zammad-net
+
+  # ── Nginx Reverse Proxy ──────────────────────────────────
+  zammad-nginx:
+    image: nginx:1.24-alpine
+    restart: always
+    depends_on:
+      zammad-railsserver:
+        condition: service_healthy
+    ports:
+      - "8080:8080"
+    volumes:
+      - ./nginx.conf:/etc/nginx/conf.d/default.conf:ro
+      - zammad-storage:/opt/zammad/public:ro
+    networks:
+      - zammad-net
+
+volumes:
+  zammad-storage:
+    driver: local
+  zammad-var:
+    driver: local
+
+networks:
+  zammad-net:
+    driver: bridge
